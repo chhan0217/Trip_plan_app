@@ -220,6 +220,14 @@
 - 3단계와 4단계 기능은 사용자가 단계 시작을 명시적으로 요청하기 전까지 구현하지 않는다.
 - 후속 단계 기능을 미리 구현하기 위해 현재 데이터 모델을 불필요하게 복잡하게 만들지 않는다.
 
+## Local Agent Collaboration
+
+- 여러 세션으로 개발할 때는 [세션 작업 인계](docs/planning/SESSION_HANDOFF.md)에서 작업 ID, 담당 범위, 다음 담당과 검증 결과를 관리한다.
+- 현재 턴의 역할은 사용자의 지시와 작업 ID에 기록된 다음 담당을 기준으로 결정한다. 여러 세션을 직접 연 경우 다음 담당의 턴은 사용자가 시작한다.
+- 같은 Git 체크아웃에서는 코드와 인덱스를 한 세션만 변경한다. 두 세션이 병렬로 구현할 때는 작업별 브랜치와 worktree를 사용하고 통합 담당을 한 명 지정한다. [Git 작업 분리](docs/planning/ARCHITECTURE.md#git-작업-분리)를 따른다.
+- 로컬 명령 승인과 독립 검토는 [실행 권한 정책](docs/rules/POLICY.md)과 [검증 기준](docs/rules/VALIDATION.md)을 따른다.
+- AI-Orchestrator-Lite를 명시적으로 사용하는 작업은 Planner, Developer, Reviewer와 QA 흐름 및 SQLite 작업 기록을 사용한다. 추가 독립 검증, 계측 테스트와 Compose Preview 확인이 필요하면 별도로 수행하고 미실행 항목을 최종 보고한다. 변경 결과와 QA를 확인한 사용자의 명시적 최종 승인 전에는 Git에 반영하지 않는다.
+
 ## Documentation Rules
 
 - 제품, 기능, 계획, 규칙 관련 문서는 `docs` 폴더에서 관리한다.
