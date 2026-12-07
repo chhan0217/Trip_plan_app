@@ -226,6 +226,7 @@
 - 현재 턴의 역할은 사용자의 지시와 작업 ID에 기록된 다음 담당을 기준으로 결정한다. 여러 세션을 직접 연 경우 다음 담당의 턴은 사용자가 시작한다.
 - 같은 Git 체크아웃에서는 코드와 인덱스를 한 세션만 변경한다. 두 세션이 병렬로 구현할 때는 작업별 브랜치와 worktree를 사용하고 통합 담당을 한 명 지정한다. [Git 작업 분리](docs/planning/ARCHITECTURE.md#git-작업-분리)를 따른다.
 - 로컬 명령 승인과 독립 검토는 [실행 권한 정책](docs/rules/POLICY.md)과 [검증 기준](docs/rules/VALIDATION.md)을 따른다.
+- AI-Orchestrator-Lite(오케라)로 개발할 때는 병렬 작업 여부와 관계없이 작업마다 기준 브랜치에서 별도의 Git 브랜치와 worktree를 만든 후 해당 worktree에서 작업한다. 코드 변경 전에 작업 브랜치와 worktree를 확인하고, 기준 브랜치에서 직접 수정하지 않는다.
 - AI-Orchestrator-Lite를 명시적으로 사용하는 작업은 Planner, Developer, Reviewer와 QA 흐름 및 SQLite 작업 기록을 사용한다. 추가 독립 검증, 계측 테스트와 Compose Preview 확인이 필요하면 별도로 수행하고 미실행 항목을 최종 보고한다. 변경 결과와 QA를 확인한 사용자의 명시적 최종 승인 전에는 Git에 반영하지 않는다.
 
 ## Documentation Rules
