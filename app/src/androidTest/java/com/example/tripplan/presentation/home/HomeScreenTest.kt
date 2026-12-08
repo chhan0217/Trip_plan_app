@@ -108,6 +108,68 @@ class HomeScreenTest {
     }
 
     @Test
+    fun pastCard_showsDetailsAndInvokesSelectedTripId() {
+        var selectedId: Long? = null
+        composeRule.setContent {
+            MaterialTheme {
+                HomeScreenContent(
+                    uiState = HomeUiState(
+                        isLoading = false,
+                        trips = listOf(
+                            HomeTripUiModel(
+                                id = 12L,
+                                title = "지난 제주 여행",
+                                dateText = "2026.07.21 - 2026.07.25",
+                                placeText = "제주",
+                                statusText = "여행 종료",
+                                section = HomeTripSection.Past,
+                            ),
+                        ),
+                    ),
+                    onTripClick = { selectedId = it },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("지난 여행 1").performClick()
+        composeRule.onNodeWithText("지난 제주 여행").assertIsDisplayed()
+        composeRule.onNodeWithText("2026.07.21 - 2026.07.25").assertIsDisplayed()
+        composeRule.onNodeWithText("제주").assertIsDisplayed()
+        composeRule.onNodeWithText("여행 종료").assertIsDisplayed()
+        composeRule.onNodeWithText("지난 제주 여행").performClick()
+        composeRule.runOnIdle { assertEquals(12L, selectedId) }
+    }
+
+    @Test
+    fun pastCard_withoutPlace_remainsClickable() {
+        var selectedId: Long? = null
+        composeRule.setContent {
+            MaterialTheme {
+                HomeScreenContent(
+                    uiState = HomeUiState(
+                        isLoading = false,
+                        trips = listOf(
+                            HomeTripUiModel(
+                                id = 13L,
+                                title = "목적지 없는 여행",
+                                dateText = "2026.01.01 - 2026.01.02",
+                                placeText = "",
+                                section = HomeTripSection.Past,
+                            ),
+                        ),
+                    ),
+                    onTripClick = { selectedId = it },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("지난 여행 1").performClick()
+        composeRule.onNodeWithText("2026.01.01 - 2026.01.02").assertIsDisplayed()
+        composeRule.onNodeWithText("목적지 없는 여행").performClick()
+        composeRule.runOnIdle { assertEquals(13L, selectedId) }
+    }
+
+    @Test
     fun exchangeRateCard_showsSelectedRatesAndReferenceDate() {
         composeRule.setContent {
             MaterialTheme {
