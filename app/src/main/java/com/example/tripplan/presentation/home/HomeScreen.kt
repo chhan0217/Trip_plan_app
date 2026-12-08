@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -26,6 +28,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,12 +48,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.tripplan.R
 
@@ -99,6 +105,7 @@ internal fun HomeScreenContent(
     onCurrencySelectorDismiss: () -> Unit = {},
 ) {
     var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
+    var selectedTicketStyle by rememberSaveable { mutableStateOf(TicketStyle.CLASSIC) }
     var isTravelToolsVisible by rememberSaveable { mutableStateOf(false) }
     if (uiState.isCurrencySelectorVisible) {
         CurrencySelectorDialog(
@@ -169,6 +176,18 @@ internal fun HomeScreenContent(
                     }
                 }
             }
+            if (selectedTab == HomeTripTab.Past && !uiState.isLoading && !uiState.isLoadFailed) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("티켓 디자인", style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TicketStyle.entries.forEach { style ->
+                                FilterChip(selected = selectedTicketStyle == style, onClick = { selectedTicketStyle = style }, label = { Text(style.label) })
+                            }
+                        }
+                    }
+                }
+            }
             when {
                 uiState.isLoading -> item {
                     Box(
@@ -195,6 +214,7 @@ internal fun HomeScreenContent(
                             trips = displayedTrips,
                             onTripClick = onTripClick,
                             onDraftTripClick = onDraftTripClick,
+                            ticketStyle = selectedTicketStyle,
                         )
                     }
                 }
@@ -352,10 +372,12 @@ private fun LazyListScope.tripSection(
     trips: List<HomeTripUiModel>,
     onTripClick: (Long) -> Unit,
     onDraftTripClick: (Long) -> Unit,
+    ticketStyle: TicketStyle,
 ) {
     items(trips, key = { it.id }) { trip ->
         TripCard(
             trip = trip,
+            ticketStyle = ticketStyle,
             onClick = {
                 if (trip.section == HomeTripSection.Draft) onDraftTripClick(trip.id)
                 else onTripClick(trip.id)
@@ -394,11 +416,12 @@ private enum class HomeTripTab(
 @Composable
 private fun TripCard(
     trip: HomeTripUiModel,
+    ticketStyle: TicketStyle,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (trip.section == HomeTripSection.Past) {
-        PastTripCard(trip = trip, onClick = onClick, modifier = modifier)
+        PastTripCard(trip = trip, onClick = onClick, modifier = modifier, style = ticketStyle)
         return
     }
     OutlinedCard(
@@ -436,65 +459,119 @@ private fun TripCard(
     }
 }
 
+private enum class TicketStyle(val label: String, val accent: Color, val paper: Color) {
+    CLASSIC("클래식", Color(0xFF174B80), Color(0xFFFFFEFA)),
+    SUNSET("선셋", Color(0xFFC85232), Color(0xFFFFFBF4)),
+    NIGHT("나이트", Color(0xFF25365D), Color(0xFFF7F8FC)),
+}
+
 @Composable
-private fun PastTripCard(trip: HomeTripUiModel, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun PastTripCard(
+    trip: HomeTripUiModel,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    style: TicketStyle = TicketStyle.CLASSIC,
+) {
+    val ink = Color(0xFF172434)
     OutlinedCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, style.accent.copy(alpha = .28f)),
+        colors = CardDefaults.outlinedCardColors(containerColor = style.paper),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, top = 18.dp, end = 20.dp, bottom = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    "TRIP PLAN  ·  BOARDING PASS",
-                    modifier = Modifier.clearAndSetSemantics { },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(trip.title, style = MaterialTheme.typography.titleMedium)
-                if (trip.statusText.isNotBlank()) {
-                    Text(trip.statusText, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                }
-            }
-            val lineColor = MaterialTheme.colorScheme.outlineVariant
-            Canvas(modifier = Modifier.fillMaxWidth().height(1.dp)) {
-                drawLine(
-                    color = lineColor,
-                    start = androidx.compose.ui.geometry.Offset(0f, size.height / 2),
-                    end = androidx.compose.ui.geometry.Offset(size.width, size.height / 2),
-                    strokeWidth = 1.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
-                )
+        Row(
+            modifier = Modifier.fillMaxWidth().background(style.accent).padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("TRIP PLAN", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+            Text("BOARDING PASS", color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.clearAndSetSemantics { })
+        }
+        Row(modifier = Modifier.fillMaxWidth().height(158.dp)) {
+            if (style == TicketStyle.SUNSET) {
+                TicketStub(trip, ink, style, Modifier.weight(.42f))
+                TicketPerforation(style)
             }
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f).padding(start = 16.dp, top = 13.dp, end = 10.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(trip.dateText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (trip.placeText.isNotBlank()) {
-                    Text(trip.placeText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TicketField("TRIP / 여행", trip.title, ink, prominent = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(modifier = Modifier.weight(1f)) { TicketField("DESTINATION / 목적지", trip.placeText.ifBlank { "목적지 미정" }, ink) }
+                    Column(modifier = Modifier.weight(1.25f)) { TicketField("DATE / 여행 기간", trip.dateText, ink) }
                 }
+                TicketBarcode(color = ink, modifier = Modifier.fillMaxWidth().height(20.dp))
+            }
+            if (style != TicketStyle.SUNSET) {
+                TicketPerforation(style)
+                TicketStub(trip, ink, style, Modifier.weight(.42f))
+            }
+        }
+        if (style == TicketStyle.NIGHT) {
+            Box(modifier = Modifier.fillMaxWidth().height(5.dp).background(style.accent))
+        }
+    }
+}
+
+@Composable
+private fun TicketStub(trip: HomeTripUiModel, ink: Color, style: TicketStyle, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.padding(horizontal = 10.dp, vertical = 13.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        TicketField("TRIP / 여행", trip.title, ink)
+        TicketField("TO / 목적지", trip.placeText.ifBlank { "미정" }, ink)
+        Text(trip.statusText, color = style.accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 2)
+    }
+}
+
+@Composable
+private fun TicketPerforation(style: TicketStyle) {
+    val lineColor = style.accent.copy(alpha = .45f)
+    Canvas(modifier = Modifier.width(1.dp).height(158.dp)) {
+        drawLine(color = lineColor, start = androidx.compose.ui.geometry.Offset(size.width / 2, 0f), end = androidx.compose.ui.geometry.Offset(size.width / 2, size.height), strokeWidth = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
+    }
+}
+
+@Composable
+private fun TicketField(label: String, value: String, ink: Color, prominent: Boolean = false) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, color = ink.copy(alpha = .62f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        Text(value, color = ink, style = if (prominent) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun TicketBarcode(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.clearAndSetSemantics { }) {
+        val pattern = intArrayOf(2, 1, 3, 1, 1, 2, 2, 1, 4, 1, 2, 2, 1, 1, 3, 2)
+        var x = 0f
+        var index = 0
+        while (x < size.width) {
+            val width = pattern[index % pattern.size].dp.toPx()
+            if (index % 2 == 0) drawRect(color = color, topLeft = androidx.compose.ui.geometry.Offset(x, 0f), size = androidx.compose.ui.geometry.Size(minOf(width, size.width - x), size.height))
+            x += width
+            index++
+        }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360)
+@Composable
+private fun PastTripCardPreview() {
+    MaterialTheme {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            TicketStyle.entries.forEach { style ->
+                PastTripCard(previewTrip.copy(section = HomeTripSection.Past, statusText = "여행 종료"), onClick = {}, style = style)
             }
         }
     }
 }
 
-@Preview(showBackground = true, widthDp = 320, fontScale = 1.5f)
+@Preview(showBackground = true, widthDp = 320, fontScale = 1.3f)
 @Composable
-private fun PastTripCardPreview() {
+private fun PastTripCardLargeTextPreview() {
     MaterialTheme {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            PastTripCard(previewTrip.copy(section = HomeTripSection.Past, statusText = "여행 종료"), onClick = {})
-            PastTripCard(
-                previewTrip.copy(title = "오래 기억하고 싶은 아주 긴 이름의 지난 여행 계획", placeText = "", section = HomeTripSection.Past, statusText = "여행 완료"),
-                onClick = {},
-            )
-        }
+        PastTripCard(previewTrip.copy(title = "오래 기억하고 싶은 아주 긴 여행 이름", placeText = "", section = HomeTripSection.Past, statusText = "여행 완료"), onClick = {})
     }
 }
 
