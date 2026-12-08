@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,6 +59,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.tripplan.R
@@ -459,11 +463,13 @@ private fun TripCard(
     }
 }
 
-private enum class TicketStyle(val label: String, val accent: Color, val paper: Color) {
-    CLASSIC("클래식", Color(0xFF174B80), Color(0xFFFFFEFA)),
-    SUNSET("선셋", Color(0xFFC85232), Color(0xFFFFFBF4)),
-    NIGHT("나이트", Color(0xFF25365D), Color(0xFFF7F8FC)),
+private enum class TicketStyle(val label: String, val accent: Color) {
+    CLASSIC("클래식", Color(0xFFFF5A00)),
+    SUNSET("선셋", Color(0xFF0041B5)),
+    NIGHT("나이트", Color(0xFF980C2B)),
 }
+
+private val TicketInk = Color(0xFF151515)
 
 @Composable
 private fun PastTripCard(
@@ -472,84 +478,121 @@ private fun PastTripCard(
     modifier: Modifier = Modifier,
     style: TicketStyle = TicketStyle.CLASSIC,
 ) {
-    val ink = Color(0xFF172434)
     OutlinedCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, style.accent.copy(alpha = .28f)),
-        colors = CardDefaults.outlinedCardColors(containerColor = style.paper),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, Color(0xFFE1E1E1)),
+        colors = CardDefaults.outlinedCardColors(containerColor = Color(0xFFFAFAFA)),
     ) {
+        when (style) {
+            TicketStyle.CLASSIC -> OrangeTicket(trip, style.accent)
+            TicketStyle.SUNSET -> BlueTicket(trip, style.accent)
+            TicketStyle.NIGHT -> RedTicket(trip, style.accent)
+        }
+    }
+}
+
+@Composable
+private fun OrangeTicket(trip: HomeTripUiModel, accent: Color) {
+    Column {
         Row(
-            modifier = Modifier.fillMaxWidth().background(style.accent).padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().background(accent).padding(horizontal = 14.dp, vertical = 7.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("TRIP PLAN", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
-            Text("BOARDING PASS", color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.clearAndSetSemantics { })
+            TicketBrand(Color.White)
+            Text("TRIP PASS", color = Color.White, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, style = MaterialTheme.typography.titleSmall, modifier = Modifier.clearAndSetSemantics { })
         }
-        Row(modifier = Modifier.fillMaxWidth().height(158.dp)) {
-            if (style == TicketStyle.SUNSET) {
-                TicketStub(trip, ink, style, Modifier.weight(.42f))
-                TicketPerforation(style)
-            }
-            Column(
-                modifier = Modifier.weight(1f).padding(start = 16.dp, top = 13.dp, end = 10.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                TicketField("TRIP / 여행", trip.title, ink, prominent = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(modifier = Modifier.weight(1f)) { TicketField("DESTINATION / 목적지", trip.placeText.ifBlank { "목적지 미정" }, ink) }
-                    Column(modifier = Modifier.weight(1.25f)) { TicketField("DATE / 여행 기간", trip.dateText, ink) }
+        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 150.dp)) {
+            TicketBarcode(Modifier.width(29.dp).fillMaxHeight().padding(start = 10.dp, top = 13.dp, bottom = 13.dp))
+            Column(modifier = Modifier.weight(1f).padding(start = 12.dp, top = 11.dp, bottom = 13.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) { TicketField("TRIP", trip.title, true) }
+                    TicketField("STATUS", trip.statusText.ifBlank { "지난 여행" })
                 }
-                TicketBarcode(color = ink, modifier = Modifier.fillMaxWidth().height(20.dp))
+                TicketField("DESTINATION / 목적지", trip.placeText.ifBlank { "목적지 미정" }, true)
+                TicketField("여행 기간", trip.dateText)
             }
-            if (style != TicketStyle.SUNSET) {
-                TicketPerforation(style)
-                TicketStub(trip, ink, style, Modifier.weight(.42f))
+            TicketPerforation()
+            Column(modifier = Modifier.width(68.dp).padding(horizontal = 8.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("TRIP_PLAN", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = TicketInk, modifier = Modifier.clearAndSetSemantics { })
+                Text(trip.placeText.ifBlank { "목적지 미정" }, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = TicketInk, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics { })
             }
         }
-        if (style == TicketStyle.NIGHT) {
-            Box(modifier = Modifier.fillMaxWidth().height(5.dp).background(style.accent))
+    }
+}
+
+@Composable
+private fun BlueTicket(trip: HomeTripUiModel, accent: Color) {
+    Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 180.dp)) {
+        Column(modifier = Modifier.width(42.dp).fillMaxHeight().background(accent).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
+            Text("✈", color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.clearAndSetSemantics { })
+            Text("T\nR\nI\nP", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium, modifier = Modifier.clearAndSetSemantics { })
+        }
+        Column(modifier = Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            TicketField("DESTINATION / 목적지", trip.placeText.ifBlank { "목적지 미정" }, true)
+            TicketField("TRIP", trip.title, true)
+            TicketField("여행 기간", trip.dateText)
+        }
+        TicketPerforation()
+        Column(modifier = Modifier.width(85.dp).fillMaxHeight().background(Color(0xFFE1EEFC)).padding(horizontal = 10.dp, vertical = 14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text("TRIP_PLAN", style = MaterialTheme.typography.labelSmall, color = TicketInk, fontWeight = FontWeight.Bold, modifier = Modifier.clearAndSetSemantics { })
+            TicketField("STATUS", trip.statusText.ifBlank { "지난 여행" }, true)
         }
     }
 }
 
 @Composable
-private fun TicketStub(trip: HomeTripUiModel, ink: Color, style: TicketStyle, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.padding(horizontal = 10.dp, vertical = 13.dp), verticalArrangement = Arrangement.SpaceBetween) {
-        TicketField("TRIP / 여행", trip.title, ink)
-        TicketField("TO / 목적지", trip.placeText.ifBlank { "미정" }, ink)
-        Text(trip.statusText, color = style.accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 2)
+private fun RedTicket(trip: HomeTripUiModel, accent: Color) {
+    Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 180.dp)) {
+        Column(modifier = Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            TicketField("TRIP", trip.title, true)
+            TicketField("DESTINATION / 목적지", trip.placeText.ifBlank { "목적지 미정" }, true)
+            TicketField("여행 기간", trip.dateText)
+        }
+        TicketBarcode(Modifier.width(22.dp).fillMaxHeight().padding(vertical = 20.dp))
+        TicketPerforation()
+        Column(modifier = Modifier.width(92.dp).fillMaxHeight().background(accent).padding(horizontal = 10.dp, vertical = 14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            TicketBrand(Color.White)
+            Column {
+                Text("STATUS", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold)
+                Text(trip.statusText.ifBlank { "지난 여행" }, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.Black, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 
 @Composable
-private fun TicketPerforation(style: TicketStyle) {
-    val lineColor = style.accent.copy(alpha = .45f)
-    Canvas(modifier = Modifier.width(1.dp).height(158.dp)) {
-        drawLine(color = lineColor, start = androidx.compose.ui.geometry.Offset(size.width / 2, 0f), end = androidx.compose.ui.geometry.Offset(size.width / 2, size.height), strokeWidth = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
+private fun TicketBrand(color: Color) {
+    Text("Trip_plan ✈", color = color, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, style = MaterialTheme.typography.labelLarge, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
+}
+
+@Composable
+private fun TicketPerforation() {
+    Canvas(modifier = Modifier.width(1.dp).fillMaxHeight().clearAndSetSemantics { }) {
+        drawLine(color = Color(0xFFAAAAAA), start = androidx.compose.ui.geometry.Offset(size.width / 2, 0f), end = androidx.compose.ui.geometry.Offset(size.width / 2, size.height), strokeWidth = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
     }
 }
 
 @Composable
-private fun TicketField(label: String, value: String, ink: Color, prominent: Boolean = false) {
+private fun TicketField(label: String, value: String, prominent: Boolean = false) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, color = ink.copy(alpha = .62f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
-        Text(value, color = ink, style = if (prominent) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(label, color = TicketInk, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+        Text(value, color = TicketInk, style = if (prominent) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun TicketBarcode(color: Color, modifier: Modifier = Modifier) {
+private fun TicketBarcode(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier.clearAndSetSemantics { }) {
         val pattern = intArrayOf(2, 1, 3, 1, 1, 2, 2, 1, 4, 1, 2, 2, 1, 1, 3, 2)
-        var x = 0f
+        var y = 0f
         var index = 0
-        while (x < size.width) {
-            val width = pattern[index % pattern.size].dp.toPx()
-            if (index % 2 == 0) drawRect(color = color, topLeft = androidx.compose.ui.geometry.Offset(x, 0f), size = androidx.compose.ui.geometry.Size(minOf(width, size.width - x), size.height))
-            x += width
+        while (y < size.height) {
+            val thickness = pattern[index % pattern.size].dp.toPx()
+            if (index % 2 == 0) drawRect(color = TicketInk, topLeft = androidx.compose.ui.geometry.Offset(0f, y), size = androidx.compose.ui.geometry.Size(size.width, minOf(thickness, size.height - y)))
+            y += thickness
             index++
         }
     }
