@@ -2,6 +2,10 @@ package com.example.tripplan.presentation.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.tripplan.presentation.settings.TicketDesignViewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
@@ -23,6 +27,8 @@ import java.time.LocalDate
 @Composable
 fun TripPlanNavHost(initialImportUri: String? = null) {
     val backStack = rememberNavBackStack(HomeRoute)
+    val designViewModel: TicketDesignViewModel = hiltViewModel()
+    val ticketDesign by designViewModel.design.collectAsState()
 
     LaunchedEffect(initialImportUri) {
         if (initialImportUri != null && backStack.lastOrNull() != TripPlanImportRoute(initialImportUri)) {
@@ -35,6 +41,7 @@ fun TripPlanNavHost(initialImportUri: String? = null) {
         entryProvider = entryProvider {
             entry<HomeRoute> {
                 HomeScreen(
+                    ticketDesign = ticketDesign,
                     onAddTripClick = {
                         backStack.add(CreateTripRoute())
                     },
@@ -160,7 +167,7 @@ fun TripPlanNavHost(initialImportUri: String? = null) {
                 )
             }
             entry<PlaceRoute> { PlaceScreen(onBack = { backStack.removeLastOrNull() }) }
-            entry<SettingsRoute> { SettingsScreen(onBack = { backStack.removeLastOrNull() }) }
+            entry<SettingsRoute> { SettingsScreen(onBack = { backStack.removeLastOrNull() }, design = ticketDesign, onDesignSelected = designViewModel::select) }
             entry<ItineraryEditorRoute> { route ->
                 ItineraryEditorScreen(
                     tripPlanId = route.tripPlanId,

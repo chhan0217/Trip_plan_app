@@ -25,13 +25,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material3.Surface
+import com.example.tripplan.presentation.carousel.CarouselConfig
+import com.example.tripplan.presentation.carousel.ThreeDCardCarousel
+import com.example.tripplan.presentation.carousel.rememberCarouselState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
@@ -63,6 +68,8 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.tripplan.R
+import com.example.tripplan.BuildConfig
+import com.example.tripplan.domain.repository.TicketDesign
 
 @Composable
 fun HomeScreen(
@@ -72,6 +79,7 @@ fun HomeScreen(
     onDraftTripClick: (Long) -> Unit = {},
     onImportFileSelected: (String) -> Unit = {},
     onSettingsClick: () -> Unit = {},
+    ticketDesign: TicketDesign = TicketDesign.CLASSIC,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -86,6 +94,7 @@ fun HomeScreen(
         onDraftTripClick = onDraftTripClick,
         onImportClick = { importLauncher.launch(arrayOf("application/json", "text/json")) },
         onSettingsClick = onSettingsClick,
+        ticketDesign = ticketDesign,
         onExchangeRateSelectClick = viewModel::showCurrencySelector,
         onExchangeRateRefreshClick = viewModel::refreshExchangeRates,
         onCurrencySelectionChanged = viewModel::setCurrencySelected,
@@ -107,10 +116,13 @@ internal fun HomeScreenContent(
     onExchangeRateRefreshClick: () -> Unit = {},
     onCurrencySelectionChanged: (String, Boolean) -> Unit = { _, _ -> },
     onCurrencySelectorDismiss: () -> Unit = {},
+    initialTabIndex: Int = 0,
+    ticketDesign: TicketDesign = TicketDesign.CLASSIC,
 ) {
-    var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
-    var selectedTicketStyle by rememberSaveable { mutableStateOf(TicketStyle.CLASSIC) }
+    var selectedTabIndex by rememberSaveable { mutableIntStateOf(initialTabIndex) }
+    val selectedTicketStyle = TicketStyle.entries[ticketDesign.ordinal]
     var isTravelToolsVisible by rememberSaveable { mutableStateOf(false) }
+    var showAlbumSample by rememberSaveable { mutableStateOf(false) }
     if (uiState.isCurrencySelectorVisible) {
         CurrencySelectorDialog(
             currencies = uiState.availableCurrencies,
@@ -162,7 +174,7 @@ internal fun HomeScreenContent(
         }
         val tabs = HomeTripTab.entries
         val selectedTab = tabs[selectedTabIndex]
-        val displayedTrips = allTrips.filter { it.section == selectedTab.section }
+        val displayedTrips = if (selectedTab == HomeTripTab.Past && showAlbumSample) previewPastTrips else allTrips.filter { it.section == selectedTab.section }
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
             contentPadding = PaddingValues(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 104.dp),
@@ -183,10 +195,9 @@ internal fun HomeScreenContent(
             if (selectedTab == HomeTripTab.Past && !uiState.isLoading && !uiState.isLoadFailed) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("티켓 디자인", style = MaterialTheme.typography.labelLarge)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TicketStyle.entries.forEach { style ->
-                                FilterChip(selected = selectedTicketStyle == style, onClick = { selectedTicketStyle = style }, label = { Text(style.label) })
+                        if (BuildConfig.DEBUG) {
+                            TextButton(onClick = { showAlbumSample = !showAlbumSample }) {
+                                Text(if (showAlbumSample) "실제 여행 보기" else "앨범 샘플 보기")
                             }
                         }
                     }
@@ -214,7 +225,9 @@ internal fun HomeScreenContent(
                     if (displayedTrips.isEmpty()) {
                         item { HomeEmptyState(message = selectedTab.emptyMessage) }
                     } else {
-                        tripSection(
+                        if (selectedTab == HomeTripTab.Past) {
+                            pastTripAlbum(displayedTrips, if (showAlbumSample) ({ _: Long -> }) else onTripClick)
+                        } else tripSection(
                             trips = displayedTrips,
                             onTripClick = onTripClick,
                             onDraftTripClick = onDraftTripClick,
@@ -372,6 +385,67 @@ private fun CurrencySelectorDialog(
     )
 }
 
+internal fun groupPastTripsByYear(trips: List<HomeTripUiModel>): List<Pair<Int?, List<HomeTripUiModel>>> =
+    trips.groupBy { it.startYear }.entries.sortedWith(compareByDescending { it.key ?: Int.MIN_VALUE })
+        .map { it.key to it.value }
+
+private fun LazyListScope.pastTripAlbum(trips: List<HomeTripUiModel>, onTripClick: (Long) -> Unit) {
+    groupPastTripsByYear(trips).forEach { (year, yearTrips) ->
+        item(key = "album-${year ?: "unknown"}") {
+            PastTripYearAlbum(year, yearTrips, onTripClick)
+        }
+    }
+}
+
+@Composable
+private fun PastTripYearAlbum(year: Int?, trips: List<HomeTripUiModel>, onTripClick: (Long) -> Unit) {
+    val state = rememberCarouselState()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(year?.let { "${it}년" } ?: "연도 미상", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("${(state.settledIndex + 1).coerceAtMost(trips.size)} / ${trips.size}", style = MaterialTheme.typography.labelLarge)
+        }
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val cardWidth = minOf(180.dp, (maxWidth * 0.53f).coerceAtLeast(100.dp))
+            ThreeDCardCarousel(
+                items = trips,
+                state = state,
+                key = { it.id },
+                config = CarouselConfig(cardWidth = cardWidth, cardHeight = 300.dp, previousPosition = -cardWidth * .66f, nextPosition = cardWidth * .66f, spacing = 25.dp, backRotationY = -78f, backScale = .94f),
+                onCardClick = { _, trip -> onTripClick(trip.id) },
+                spineContent = { trip -> AlbumSpine(trip) },
+            ) { trip ->
+                Surface(modifier = Modifier.fillMaxSize(), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Color(0xFFE1E1E1)), color = Color(0xFFFFFCF5)) {
+                    Box(Modifier.fillMaxSize()) {
+                        AlbumCover(trip)
+                        Box(Modifier.fillMaxHeight().width(8.dp).background(Color(0xFF5D7564).copy(alpha = 0.55f)))
+                    }
+                }
+            }
+        }
+        if (trips.size > 1) Text("좌우로 넘겨 여행 보기", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun AlbumSpine(trip: HomeTripUiModel) {
+    val colors = listOf(Color(0xFF506C63), Color(0xFFBD8169), Color(0xFF55708A), Color(0xFF8D7996), Color(0xFF9A8156))
+    val color = colors[Math.floorMod(trip.id, colors.size.toLong()).toInt()]
+    Box(
+        modifier = Modifier.fillMaxHeight().width(26.dp).background(
+            Brush.horizontalGradient(listOf(color.copy(alpha = .65f), color, color.copy(alpha = .75f))),
+            RoundedCornerShape(4.dp),
+        ).clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            trip.title.filterNot { it.isWhitespace() }.take(10).forEach { character ->
+                Text(character.toString(), style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
+            }
+        }
+    }
+}
+
 private fun LazyListScope.tripSection(
     trips: List<HomeTripUiModel>,
     onTripClick: (Long) -> Unit,
@@ -424,7 +498,7 @@ private fun TripCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (trip.section == HomeTripSection.Past) {
+    if (trip.section == HomeTripSection.Past || trip.isUpcoming) {
         PastTripCard(trip = trip, onClick = onClick, modifier = modifier, style = ticketStyle)
         return
     }
@@ -467,6 +541,7 @@ private enum class TicketStyle(val label: String, val accent: Color) {
     CLASSIC("클래식", Color(0xFFFF5A00)),
     SUNSET("선셋", Color(0xFF0041B5)),
     NIGHT("나이트", Color(0xFF980C2B)),
+    ALBUM("앨범 시안", Color(0xFF657967)),
 }
 
 private val TicketInk = Color(0xFF151515)
@@ -489,7 +564,39 @@ private fun PastTripCard(
             TicketStyle.CLASSIC -> OrangeTicket(trip, style.accent)
             TicketStyle.SUNSET -> BlueTicket(trip, style.accent)
             TicketStyle.NIGHT -> RedTicket(trip, style.accent)
+            TicketStyle.ALBUM -> AlbumCover(trip)
         }
+    }
+}
+
+@Composable
+private fun AlbumCover(trip: HomeTripUiModel) {
+    Column(modifier = Modifier.fillMaxWidth().background(Color(0xFFFFFCF5)).padding(12.dp)) {
+        Box(modifier = Modifier.fillMaxWidth().height(180.dp).background(
+            Brush.linearGradient(listOf(Color(0xFFD8DFCF), Color(0xFF9BAF9B), Color(0xFF526F64))),
+            RoundedCornerShape(6.dp),
+        )) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawCircle(Color(0xFFFFE7B0).copy(alpha = 0.75f), radius = size.minDimension * 0.14f, center = androidx.compose.ui.geometry.Offset(size.width * 0.74f, size.height * 0.27f))
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(0f, size.height * 0.75f)
+                    quadraticTo(size.width * 0.25f, size.height * 0.42f, size.width * 0.52f, size.height * 0.7f)
+                    quadraticTo(size.width * 0.78f, size.height * 0.42f, size.width, size.height * 0.61f)
+                    lineTo(size.width, size.height)
+                    lineTo(0f, size.height)
+                    close()
+                }
+                drawPath(path, Color(0xFF49675C).copy(alpha = 0.65f))
+            }
+            Text("TRAVEL JOURNAL", modifier = Modifier.align(Alignment.TopStart).padding(14.dp), color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            Text(trip.placeText.ifBlank { "우리의 여행" }, modifier = Modifier.align(Alignment.BottomStart).padding(14.dp), color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(trip.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFF263A32), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(6.dp))
+        Text(trip.dateText, style = MaterialTheme.typography.bodySmall, color = Color(0xFF66766C), maxLines = 2)
+        Spacer(Modifier.height(10.dp))
+        Text("✦  우리의 여행 기록", style = MaterialTheme.typography.labelSmall, color = Color(0xFF748B79))
     }
 }
 
@@ -624,6 +731,28 @@ private val previewTrip = HomeTripUiModel(
     dateText = "2026.07.21 - 2026.07.25",
     placeText = "제주",
 )
+
+private val previewPastTrips = listOf(
+    HomeTripUiModel(101L, "다낭 여행", "2026.03.15 - 2026.03.19", "다낭", "여행 완료", HomeTripSection.Past),
+    HomeTripUiModel(102L, "제주 여행", "2026.03.08 - 2026.03.10", "제주", "여행 완료", HomeTripSection.Past),
+    HomeTripUiModel(104L, "봄날의 교토", "2026.02.15 - 2026.02.19", "교토", "여행 종료", HomeTripSection.Past),
+    HomeTripUiModel(105L, "바다를 보러 부산으로", "2026.01.10 - 2026.01.12", "부산", "여행 완료", HomeTripSection.Past),
+    HomeTripUiModel(103L, "오래 기억하고 싶은 가족과 함께한 도쿄 여행", "2025.10.03 - 2025.10.07", "도쿄", "여행 종료", HomeTripSection.Past),
+)
+
+@Composable
+private fun PastTripListPreview() {
+    MaterialTheme {
+        HomeScreenContent(
+            uiState = HomeUiState(isLoading = false, trips = previewPastTrips),
+            initialTabIndex = 2,
+        )
+    }
+}
+
+@Preview(name = "지난 여행 목록 - 앨범 시안", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+private fun PastTripListAlbumPreview() = PastTripListPreview()
 
 private val previewExchangeRates = listOf(
     HomeExchangeRateUiModel("USD", "미국 달러", 1, "1,466.8"),

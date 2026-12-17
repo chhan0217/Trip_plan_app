@@ -151,6 +151,8 @@ data class HomeTripUiModel(
     val placeText: String,
     val statusText: String = "",
     val section: HomeTripSection = HomeTripSection.Current,
+    val startYear: Int? = dateText.take(4).toIntOrNull(),
+    val isUpcoming: Boolean = false,
 )
 
 enum class HomeTripSection {
@@ -173,6 +175,8 @@ private fun TripPlan.toHomeUiModel(getTripStatus: GetTripStatusUseCase): HomeTri
         title = title,
         dateText = "${startDate.format(homeDateFormatter)} - ${endDate.format(homeDateFormatter)}",
         placeText = destination,
+        startYear = startDate.year,
+        isUpcoming = status.dateStatus.phase == TripDatePhase.Upcoming,
         statusText = if (status.isCompleted) "완료" else when (status.dateStatus.phase) {
             TripDatePhase.Upcoming -> "D-${status.dateStatus.daysUntilStart}"
             TripDatePhase.Ongoing -> if (status.dateStatus.currentDayNumber == 1) {

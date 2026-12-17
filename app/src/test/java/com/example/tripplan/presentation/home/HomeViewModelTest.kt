@@ -34,6 +34,14 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
+    @Test
+    fun pastAlbum_groupsNewestYearFirstAndPreservesTripOrder() {
+        fun item(id: Long, year: Int?) = HomeTripUiModel(id, "여행", "", "", startYear = year)
+        val groups = groupPastTripsByYear(listOf(item(1, 2025), item(2, 2026), item(3, 2025), item(4, null)))
+        assertEquals(listOf(2026, 2025, null), groups.map { it.first })
+        assertEquals(listOf(1L, 3L), groups[1].second.map { it.id })
+    }
+
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
@@ -63,6 +71,8 @@ class HomeViewModelTest {
         assertEquals("여행 2일차", state.trips.first().statusText)
         assertEquals("2026.11.08 - 2026.11.10", state.trips.first().dateText)
         assertEquals(HomeTripSection.Past, state.trips.first { it.id == 4L }.section)
+        assertTrue(state.trips.first { it.id == 2L }.isUpcoming)
+        assertFalse(state.trips.first { it.id == 1L }.isUpcoming)
         assertEquals(HomeTripSection.Draft, state.trips.first { it.id == 5L }.section)
     }
 

@@ -132,13 +132,10 @@ class HomeScreenTest {
         }
 
         composeRule.onNodeWithText("지난 여행 1").performClick()
-        composeRule.onNodeWithText("선셋").performClick()
-        composeRule.onNodeWithText("나이트").performClick()
-        composeRule.onNodeWithText("클래식").performClick()
+        composeRule.onNodeWithText("2026년").assertIsDisplayed()
         composeRule.onNodeWithText("지난 제주 여행").assertIsDisplayed()
         composeRule.onNodeWithText("2026.07.21 - 2026.07.25").assertIsDisplayed()
         composeRule.onNodeWithText("제주").assertIsDisplayed()
-        composeRule.onNodeWithText("여행 종료").assertIsDisplayed()
         composeRule.onNodeWithText("지난 제주 여행").performClick()
         composeRule.runOnIdle { assertEquals(12L, selectedId) }
     }

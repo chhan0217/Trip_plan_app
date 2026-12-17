@@ -45,6 +45,8 @@ import dagger.hilt.components.SingletonComponent
 @InstallIn(SingletonComponent::class)
 abstract class RepositoryModule {
     @Binds
+    abstract fun bindTicketDesignRepository(repository: com.example.tripplan.data.repository.DefaultTicketDesignRepository): com.example.tripplan.domain.repository.TicketDesignRepository
+    @Binds
     abstract fun bindItineraryPhotoRepository(repository: DefaultItineraryPhotoRepository): ItineraryPhotoRepository
 
     @Binds
